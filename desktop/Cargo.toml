@@ -1,0 +1,12 @@
+[package]
+name = "daz-shifter-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+async-channel = "2.5"
+crc32fast = "1.5"
+gpui-kit = "0.11.0"
+serialport = { version = "4.9", features = ["usbportinfo-interface"] }
+thiserror = "2"
