@@ -18,6 +18,12 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Install ccache
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes ccache
+            
     - name: Set up Python
       uses: actions/setup-python@v6
       with:
