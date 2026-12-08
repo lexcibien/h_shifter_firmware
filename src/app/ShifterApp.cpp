@@ -2,6 +2,7 @@
 #include "diagnostics/Log.h"
 #include "shifter/ShifterInput.h"
 #include "shifter/ShifterLogic.h"
+#include <cstdint>
 #if defined(H_SHIFTER_DEBUG) && H_SHIFTER_LOG
 #include "diagnostics/Debug.h"
 #endif
@@ -221,7 +222,7 @@ ConfigProtocol::Status ShifterApp::handleConfigCommand(ConfigProtocol::Command c
       }
       constexpr uint16_t commonCapabilities = static_cast<uint16_t>(static_cast<uint16_t>(CAP_REVERSE | CAP_HANDLE) | CAP_COLORS) | CAP_DEBOUNCE;
 #if SHIFTER_PROJECT_VERSION == SHIFTER_PROJECT_V1
-      constexpr uint16_t capabilities = commonCapabilities | CAP_DEFAULT_MODE | CAP_SEQUENTIAL_HOLD;
+      constexpr uint16_t capabilities = static_cast<uint16_t>(commonCapabilities | CAP_DEFAULT_MODE) | CAP_SEQUENTIAL_HOLD;
 #else
       constexpr uint16_t capabilities = commonCapabilities;
 #endif
