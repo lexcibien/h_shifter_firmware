@@ -69,7 +69,7 @@ struct FlashOperation {
   uint32_t offset;
   const uint8_t* record;
 };
-}  // namespace
+} // namespace
 
 // NOLINTNEXTLINE(misc-const-correctness,misc-use-internal-linkage)
 void __not_in_flash_func(programSlot)(void* parameter) {
