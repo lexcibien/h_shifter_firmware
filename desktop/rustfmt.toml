@@ -1,5 +1,3 @@
 edition = "2024"
 max_width = 150
-newline_style = "Unix"
-chain_width = 150
 use_small_heuristics = "Off"
