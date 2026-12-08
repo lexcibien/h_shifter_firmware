@@ -119,9 +119,7 @@ impl From<std::io::Error> for ConnectionError {
             ErrorKind::PermissionDenied => Self::PermissionDenied,
             ErrorKind::NotFound => Self::PortUnavailable,
             ErrorKind::TimedOut => Self::Timeout,
-            ErrorKind::BrokenPipe | ErrorKind::NotConnected | ErrorKind::UnexpectedEof => {
-                Self::Disconnected
-            }
+            ErrorKind::BrokenPipe | ErrorKind::NotConnected | ErrorKind::UnexpectedEof => Self::Disconnected,
             _ => Self::Io(error),
         }
     }
@@ -143,31 +141,31 @@ pub(crate) struct Session {
 }
 
 impl Session {
-    pub(crate) fn start(
-        port: Port,
-    ) -> Result<(Self, async_channel::Receiver<Event>), ConnectionError> {
+    pub(crate) fn start(port: Port) -> Result<(Self, async_channel::Receiver<Event>), ConnectionError> {
         let (commands, pending) = mpsc::channel();
         let (updates, events) = async_channel::unbounded();
         let stopped = Arc::new(AtomicBool::new(false));
         let worker_stopped = Arc::clone(&stopped);
-        std::thread::Builder::new()
-            .name("daz-shifter-session".into())
-            .spawn(move || {
-                if let Err(error) = run(port, &worker_stopped, &pending, &updates) {
-                    let _ = updates.send_blocking(Event::Failed {
-                        operation: None,
-                        error,
-                        terminal: true,
-                    });
-                }
-            })?;
-        Ok((Self { commands, stopped }, events))
+        std::thread::Builder::new().name("daz-shifter-session".into()).spawn(move || {
+            if let Err(error) = run(port, &worker_stopped, &pending, &updates) {
+                let _ = updates.send_blocking(Event::Failed {
+                    operation: None,
+                    error,
+                    terminal: true,
+                });
+            }
+        })?;
+        Ok((
+            Self {
+                commands,
+                stopped,
+            },
+            events,
+        ))
     }
 
     pub(crate) fn submit(&self, operation: Operation) -> Result<(), ConnectionError> {
-        self.commands
-            .send(operation)
-            .map_err(|_| ConnectionError::Disconnected)
+        self.commands.send(operation).map_err(|_| ConnectionError::Disconnected)
     }
 }
 
@@ -178,62 +176,30 @@ impl Drop for Session {
 }
 
 impl Serial {
-    fn read_config(
-        &mut self,
-        info: DeviceInfo,
-        stopped: &AtomicBool,
-    ) -> Result<ConfigSnapshot, ConnectionError> {
-        let snapshot =
-            protocol::decode_snapshot(&self.request(Command::GetConfig, &[], stopped)?)?;
-        snapshot
-            .config
-            .validate(info)
-            .map_err(ConnectionError::InvalidConfig)?;
+    fn read_config(&mut self, info: DeviceInfo, stopped: &AtomicBool) -> Result<ConfigSnapshot, ConnectionError> {
+        let snapshot = protocol::decode_snapshot(&self.request(Command::GetConfig, &[], stopped)?)?;
+        snapshot.config.validate(info).map_err(ConnectionError::InvalidConfig)?;
         Ok(snapshot)
     }
 
     fn read_status(&mut self, stopped: &AtomicBool) -> Result<DeviceStatus, ConnectionError> {
-        Ok(protocol::decode_status(&self.request(
-            Command::GetStatus,
-            &[],
-            stopped,
-        )?)?)
+        Ok(protocol::decode_status(&self.request(Command::GetStatus, &[], stopped)?)?)
     }
 
-    fn perform(
-        &mut self,
-        operation: Operation,
-        info: DeviceInfo,
-        stopped: &AtomicBool,
-    ) -> Result<Event, ConnectionError> {
+    fn perform(&mut self, operation: Operation, info: DeviceInfo, stopped: &AtomicBool) -> Result<Event, ConnectionError> {
         match operation {
             Operation::Save(config) => {
                 let payload = protocol::encode_config(config);
-                let generation = protocol::decode_generation(&self.request(
-                    Command::SaveConfig,
-                    &payload,
-                    stopped,
-                )?)?;
-                let snapshot = self
-                    .read_config(info, stopped)
-                    .map_err(|error| ConnectionError::Readback(Box::new(error)))?;
-                if snapshot.source != ConfigSource::Flash
-                    || snapshot.generation != generation
-                    || snapshot.config != config
-                {
+                let generation = protocol::decode_generation(&self.request(Command::SaveConfig, &payload, stopped)?)?;
+                let snapshot = self.read_config(info, stopped).map_err(|error| ConnectionError::Readback(Box::new(error)))?;
+                if snapshot.source != ConfigSource::Flash || snapshot.generation != generation || snapshot.config != config {
                     return Err(ConnectionError::Verification);
                 }
                 Ok(Event::Saved(snapshot))
             }
             Operation::Restore => {
-                let generation = protocol::decode_generation(&self.request(
-                    Command::RestoreDefaults,
-                    &[],
-                    stopped,
-                )?)?;
-                let snapshot = self
-                    .read_config(info, stopped)
-                    .map_err(|error| ConnectionError::Readback(Box::new(error)))?;
+                let generation = protocol::decode_generation(&self.request(Command::RestoreDefaults, &[], stopped)?)?;
+                let snapshot = self.read_config(info, stopped).map_err(|error| ConnectionError::Readback(Box::new(error)))?;
                 if snapshot.source != ConfigSource::Flash || snapshot.generation != generation {
                     return Err(ConnectionError::Verification);
                 }
@@ -256,12 +222,7 @@ impl Serial {
     }
 }
 
-fn run(
-    port: Port,
-    stopped: &AtomicBool,
-    pending: &mpsc::Receiver<Operation>,
-    updates: &async_channel::Sender<Event>,
-) -> Result<(), ConnectionError> {
+fn run(port: Port, stopped: &AtomicBool, pending: &mpsc::Receiver<Operation>, updates: &async_channel::Sender<Event>) -> Result<(), ConnectionError> {
     let mut serial = Serial::open(&port.name)?;
     let info = protocol::decode_info(&serial.request(Command::GetInfo, &[], stopped)?)?;
     let snapshot = serial.read_config(info, stopped)?;
@@ -279,21 +240,18 @@ fn run(
 
     let mut next_poll = Instant::now() + POLL_INTERVAL;
     while !stopped.load(Ordering::Relaxed) {
-        let event = match pending.recv_timeout(next_poll.saturating_duration_since(Instant::now()))
-        {
-            Ok(operation) if !stopped.load(Ordering::Relaxed) => {
-                match serial.perform(operation, info, stopped) {
-                    Ok(event) => event,
-                    Err(error) => {
-                        let terminal = error.ends_session();
-                        Event::Failed {
-                            operation: Some(operation),
-                            error,
-                            terminal,
-                        }
+        let event = match pending.recv_timeout(next_poll.saturating_duration_since(Instant::now())) {
+            Ok(operation) if !stopped.load(Ordering::Relaxed) => match serial.perform(operation, info, stopped) {
+                Ok(event) => event,
+                Err(error) => {
+                    let terminal = error.ends_session();
+                    Event::Failed {
+                        operation: Some(operation),
+                        error,
+                        terminal,
                     }
                 }
-            }
+            },
             Err(RecvTimeoutError::Timeout) => {
                 let status = serial.read_status(stopped)?;
                 next_poll = Instant::now() + POLL_INTERVAL;
@@ -303,7 +261,11 @@ fn run(
         };
         let terminal = matches!(
             event,
-            Event::Rebooting | Event::Failed { terminal: true, .. }
+            Event::Rebooting
+                | Event::Failed {
+                    terminal: true,
+                    ..
+                }
         );
         if updates.send_blocking(event).is_err() || terminal {
             break;

@@ -1,9 +1,6 @@
 use thiserror::Error;
 
-use crate::device::{
-    Capabilities, ConfigSnapshot, ConfigSource, DeviceConfig, DeviceInfo, DeviceStatus, MIN_GEARS,
-    Project, SCHEMA_VERSION,
-};
+use crate::device::{Capabilities, ConfigSnapshot, ConfigSource, DeviceConfig, DeviceInfo, DeviceStatus, MIN_GEARS, Project, SCHEMA_VERSION};
 
 pub(crate) const FRAME_SIZE: usize = 64;
 const PAYLOAD_OFFSET: usize = 8;
@@ -59,11 +56,7 @@ pub(crate) enum ProtocolError {
     UnknownStatus(u8),
 }
 
-pub(super) fn encode_request(
-    command: Command,
-    transaction: u16,
-    payload: &[u8],
-) -> Result<[u8; FRAME_SIZE], ProtocolError> {
+pub(super) fn encode_request(command: Command, transaction: u16, payload: &[u8]) -> Result<[u8; FRAME_SIZE], ProtocolError> {
     if payload.len() > MAX_PAYLOAD {
         return Err(ProtocolError::PayloadSize);
     }
@@ -79,11 +72,7 @@ pub(super) fn encode_request(
     Ok(frame)
 }
 
-pub(super) fn decode_response(
-    frame: &[u8],
-    command: Command,
-    transaction: u16,
-) -> Result<&[u8], ProtocolError> {
+pub(super) fn decode_response(frame: &[u8], command: Command, transaction: u16) -> Result<&[u8], ProtocolError> {
     let frame: &[u8; FRAME_SIZE] = frame.try_into().map_err(|_| ProtocolError::FrameSize)?;
     if frame[..2] != MAGIC || frame[7] != 0 {
         return Err(ProtocolError::Header);
@@ -115,17 +104,7 @@ pub(super) fn decode_response(
 }
 
 pub(super) fn decode_info(payload: &[u8]) -> Result<DeviceInfo, ProtocolError> {
-    let &[
-        schema,
-        project,
-        max_gears,
-        cap_lo,
-        cap_hi,
-        major,
-        minor,
-        patch,
-    ] = payload
-    else {
+    let &[schema, project, max_gears, cap_lo, cap_hi, major, minor, patch] = payload else {
         return Err(ProtocolError::PayloadSize);
     };
     if schema != SCHEMA_VERSION {
@@ -162,29 +141,7 @@ pub(super) fn encode_config(config: DeviceConfig) -> [u8; CONFIG_SIZE] {
 }
 
 pub(super) fn decode_config(payload: &[u8]) -> Result<DeviceConfig, ProtocolError> {
-    let &[
-        schema,
-        forward_gears,
-        initial,
-        reverse,
-        d0,
-        d1,
-        s0,
-        s1,
-        t0,
-        t1,
-        r0,
-        r1,
-        h0,
-        h1,
-        h2,
-        h3,
-        c0,
-        c1,
-        c2,
-        c3,
-    ] = payload
-    else {
+    let &[schema, forward_gears, initial, reverse, d0, d1, s0, s1, t0, t1, r0, r1, h0, h1, h2, h3, c0, c1, c2, c3] = payload else {
         return Err(ProtocolError::PayloadSize);
     };
     if schema != SCHEMA_VERSION {
@@ -241,15 +198,8 @@ pub(super) fn decode_status(payload: &[u8]) -> Result<DeviceStatus, ProtocolErro
 }
 
 #[cfg(test)]
-pub(super) fn response_fixture(
-    command: Command,
-    transaction: u16,
-    status: u8,
-    payload: &[u8],
-) -> [u8; FRAME_SIZE] {
-    let bytes: Vec<_> = std::iter::once(status)
-        .chain(payload.iter().copied())
-        .collect();
+pub(super) fn response_fixture(command: Command, transaction: u16, status: u8, payload: &[u8]) -> [u8; FRAME_SIZE] {
+    let bytes: Vec<_> = std::iter::once(status).chain(payload.iter().copied()).collect();
     let mut frame = encode_request(command, transaction, &bytes).unwrap();
     frame[3] |= 0x80;
     let crc = crc32fast::hash(&frame[..CRC_OFFSET]);
@@ -264,11 +214,9 @@ mod tests {
     #[test]
     fn save_request_should_match_the_v1_wire_format() {
         let expected = [
-            0x48, 0x53, 0x01, 0x03, 0x34, 0x12, 0x14, 0x00, 0x01, 0x06, 0x01, 0x00, 0x16, 0x00,
-            0xaa, 0x05, 0x80, 0x0c, 0x00, 0x00, 0x33, 0x22, 0x11, 0x00, 0xcc, 0xbb, 0xaa, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, 0x55, 0x89, 0x17, 0xfb,
+            0x48, 0x53, 0x01, 0x03, 0x34, 0x12, 0x14, 0x00, 0x01, 0x06, 0x01, 0x00, 0x16, 0x00, 0xaa, 0x05, 0x80, 0x0c, 0x00, 0x00, 0x33, 0x22, 0x11,
+            0x00, 0xcc, 0xbb, 0xaa, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x55, 0x89, 0x17, 0xfb,
         ];
         let config = DeviceConfig {
             forward_gears: 6,
@@ -288,38 +236,26 @@ mod tests {
     #[test]
     fn info_response_should_reject_a_truncated_frame() {
         let response = response_fixture(Command::GetInfo, 1, 0, &[1, 1, 6, 63, 0, 1, 0, 0]);
-        assert_eq!(
-            decode_response(&response[..63], Command::GetInfo, 1),
-            Err(ProtocolError::FrameSize)
-        );
+        assert_eq!(decode_response(&response[..63], Command::GetInfo, 1), Err(ProtocolError::FrameSize));
     }
 
     #[test]
     fn info_response_should_reject_a_bad_crc() {
         let mut response = response_fixture(Command::GetInfo, 1, 0, &[1, 1, 6, 63, 0, 1, 0, 0]);
         response[20] ^= 1;
-        assert_eq!(
-            decode_response(&response, Command::GetInfo, 1),
-            Err(ProtocolError::Crc)
-        );
+        assert_eq!(decode_response(&response, Command::GetInfo, 1), Err(ProtocolError::Crc));
     }
 
     #[test]
     fn info_response_should_reject_an_old_transaction() {
         let response = response_fixture(Command::GetInfo, 1, 0, &[1, 1, 6, 63, 0, 1, 0, 0]);
-        assert_eq!(
-            decode_response(&response, Command::GetInfo, 2),
-            Err(ProtocolError::Transaction)
-        );
+        assert_eq!(decode_response(&response, Command::GetInfo, 2), Err(ProtocolError::Transaction));
     }
 
     #[test]
     fn save_response_should_report_the_firmware_lock() {
         let response = response_fixture(Command::SaveConfig, 1, 4, &[]);
-        assert_eq!(
-            decode_response(&response, Command::SaveConfig, 1),
-            Err(ProtocolError::Locked)
-        );
+        assert_eq!(decode_response(&response, Command::SaveConfig, 1), Err(ProtocolError::Locked));
     }
 
     #[test]

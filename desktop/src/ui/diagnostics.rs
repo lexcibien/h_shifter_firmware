@@ -17,7 +17,11 @@ use crate::{
 
 pub(super) fn render(device: &Connected, cx: &mut Context<Configurator>) -> impl IntoElement {
     let status = device.status;
-    let mode = if status.sequential { "Sequencial" } else { "H" };
+    let mode = if status.sequential {
+        "Sequencial"
+    } else {
+        "H"
+    };
     let handle = if status.handle_connected {
         "Conectada"
     } else {

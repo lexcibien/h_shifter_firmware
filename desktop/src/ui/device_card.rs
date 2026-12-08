@@ -41,7 +41,9 @@ pub(crate) struct DevicePicker {
 impl DevicePicker {
     pub(crate) fn new(window: &mut Window, cx: &mut Context<Configurator>) -> Self {
         let select = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
-        Self { select }
+        Self {
+            select,
+        }
     }
 
     pub(crate) fn selected<'a>(&self, cx: &'a App) -> Option<&'a Port> {
@@ -98,19 +100,11 @@ pub(super) fn render(app: &Configurator, cx: &mut Context<Configurator>) -> impl
                         .primary()
                         .label(action)
                         .disabled(disconnected && !has_port)
-                        .on_click(
-                            cx.listener(|app, _, window, cx| app.toggle_connection(window, cx)),
-                        ),
+                        .on_click(cx.listener(|app, _, window, cx| app.toggle_connection(window, cx))),
                 ),
         )
-        .when(disconnected && !app.scanning && !has_port, |panel| {
-            panel.child(Label::new(
-                "Nenhuma porta de configuração do DAZ Shifter encontrada.",
-            ))
-        })
-        .when(matches!(app.state, State::Connecting), |panel| {
-            panel.child(Label::new("Conectando ao dispositivo…"))
-        })
+        .when(disconnected && !app.scanning && !has_port, |panel| panel.child(Label::new("Nenhuma porta de configuração do DAZ Shifter encontrada.")))
+        .when(matches!(app.state, State::Connecting), |panel| panel.child(Label::new("Conectando ao dispositivo…")))
         .when_some(app.state.connected(), |panel, device| {
             let [major, minor, patch] = device.info.version;
             let firmware = format!("{major}.{minor}.{patch}");
@@ -120,18 +114,13 @@ pub(super) fn render(app: &Configurator, cx: &mut Context<Configurator>) -> impl
             };
 
             panel
-                .child(
-                    DescriptionList::vertical()
-                        .columns(3)
-                        .item("Projeto", device.info.project.label(), 1)
-                        .item("Firmware", firmware, 1)
-                        .item("Configuração", source, 1),
-                )
+                .child(DescriptionList::vertical().columns(3).item("Projeto", device.info.project.label(), 1).item("Firmware", firmware, 1).item(
+                    "Configuração",
+                    source,
+                    1,
+                ))
                 .when(!device.status.unlocked, |panel| {
-                    let instruction = format!(
-                        "Configuração bloqueada. {}",
-                        device.info.project.unlock_instruction()
-                    );
+                    let instruction = format!("Configuração bloqueada. {}", device.info.project.unlock_instruction());
                     panel.child(Alert::warning("locked", instruction))
                 })
         })

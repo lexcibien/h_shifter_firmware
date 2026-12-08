@@ -41,9 +41,7 @@ impl Configurator {
             return;
         }
         self.scanning = true;
-        let scan = cx
-            .background_executor()
-            .spawn(async { connection::ports() });
+        let scan = cx.background_executor().spawn(async { connection::ports() });
         cx.spawn_in(window, async move |this, cx| {
             let result = scan.await;
             let _ = this.update_in(cx, |app, window, cx| {
@@ -66,12 +64,7 @@ impl Configurator {
 
     pub(crate) fn toggle_connection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !matches!(self.state, State::Disconnected) {
-            let saving = self.state.connected().is_some_and(|device| {
-                matches!(
-                    device.pending,
-                    Some(Operation::Save(_) | Operation::Restore)
-                )
-            });
+            let saving = self.state.connected().is_some_and(|device| matches!(device.pending, Some(Operation::Save(_) | Operation::Restore)));
             self.close_session();
             let message = if saving {
                 "Gravação não confirmada. Reconecte e confira a configuração lida."
@@ -174,24 +167,13 @@ impl Configurator {
                 if let Some(device) = self.state.connected_mut() {
                     device.confirm_save(snapshot);
                 }
-                self.set_notice(
-                    format!(
-                        "Configuração salva na flash (geração {}).",
-                        snapshot.generation
-                    ),
-                    false,
-                );
+                self.set_notice(format!("Configuração salva na flash (geração {}).", snapshot.generation), false);
             }
             Event::Restored(snapshot) => {
                 if let Some(device) = self.state.connected_mut() {
                     device.confirm_save(snapshot);
                     device.draft = snapshot.config;
-                    self.settings = Some(SettingsControls::new(
-                        device.info,
-                        snapshot.config,
-                        window,
-                        cx,
-                    ));
+                    self.settings = Some(SettingsControls::new(device.info, snapshot.config, window, cx));
                 }
                 self.set_notice("Padrões de fábrica restaurados.", false);
             }
@@ -204,10 +186,7 @@ impl Configurator {
             }
             Event::Rebooting => {
                 self.close_session();
-                self.set_notice(
-                    "Dispositivo reiniciando. Reconecte quando ele voltar.",
-                    false,
-                );
+                self.set_notice("Dispositivo reiniciando. Reconecte quando ele voltar.", false);
             }
             Event::Failed {
                 operation,
@@ -226,10 +205,7 @@ impl Configurator {
                     Some(operation) => format!("{} {error}", operation.failure()),
                     None => error.to_string(),
                 };
-                if terminal
-                    && operation
-                        .is_some_and(|op| matches!(op, Operation::Save(_) | Operation::Restore))
-                {
+                if terminal && operation.is_some_and(|op| matches!(op, Operation::Save(_) | Operation::Restore)) {
                     message.push_str(" Reconecte e confira a configuração lida.");
                 }
                 self.set_notice(message, true);

@@ -32,48 +32,17 @@ pub(super) fn render(device: &Connected, cx: &mut Context<Configurator>) -> impl
                 .gap_2()
                 .flex_wrap()
                 .justify_end()
-                .child(
-                    Button::new("restore")
-                        .label("Restaurar padrões")
-                        .danger()
-                        .disabled(!enabled)
-                        .on_click(cx.listener(|app, _, window, cx| {
-                            confirm(
-                                app,
-                                Operation::Restore,
-                                "Restaurar padrões",
-                                "Os padrões de fábrica serão gravados na flash.",
-                                window,
-                                cx,
-                            );
-                        })),
-                )
-                .child(
-                    Button::new("reboot")
-                        .label("Reiniciar")
-                        .disabled(!enabled)
-                        .on_click(cx.listener(|app, _, window, cx| {
-                            confirm(
-                                app,
-                                Operation::Reboot,
-                                "Reiniciar dispositivo",
-                                "A conexão será encerrada durante o reinício.",
-                                window,
-                                cx,
-                            );
-                        })),
-                )
-                .child(
-                    Button::new("save")
-                        .label("Salvar na flash")
-                        .primary()
-                        .disabled(!enabled)
-                        .on_click(cx.listener(|app, _, _, cx| {
-                            if let Some(device) = app.state.connected() {
-                                app.perform(Operation::Save(device.draft), cx);
-                            }
-                        })),
-                ),
+                .child(Button::new("restore").label("Restaurar padrões").danger().disabled(!enabled).on_click(cx.listener(|app, _, window, cx| {
+                    confirm(app, Operation::Restore, "Restaurar padrões", "Os padrões de fábrica serão gravados na flash.", window, cx);
+                })))
+                .child(Button::new("reboot").label("Reiniciar").disabled(!enabled).on_click(cx.listener(|app, _, window, cx| {
+                    confirm(app, Operation::Reboot, "Reiniciar dispositivo", "A conexão será encerrada durante o reinício.", window, cx);
+                })))
+                .child(Button::new("save").label("Salvar na flash").primary().disabled(!enabled).on_click(cx.listener(|app, _, _, cx| {
+                    if let Some(device) = app.state.connected() {
+                        app.perform(Operation::Save(device.draft), cx);
+                    }
+                }))),
         )
         .when_some(operation_label, |view, text| view.child(Label::new(text)))
 }

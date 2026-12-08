@@ -40,11 +40,7 @@ pub(super) fn ports() -> Result<Vec<Port>, ConnectionError> {
 fn configuration_port(usb: &UsbPortInfo) -> bool {
     // Config CDC starts at interface 2 or 4. Older firmware starts at 3 or 5.
     // Some platforms report the adjacent data interface instead.
-    usb.vid == USB_VENDOR_ID
-        && usb.pid == USB_PRODUCT_ID
-        && usb
-            .interface
-            .is_none_or(|interface| (2..=6).contains(&interface))
+    usb.vid == USB_VENDOR_ID && usb.pid == USB_PRODUCT_ID && usb.interface.is_none_or(|interface| (2..=6).contains(&interface))
 }
 
 pub(super) struct Serial {
@@ -55,9 +51,7 @@ pub(super) struct Serial {
 
 impl Serial {
     pub(super) fn open(name: &str) -> Result<Self, ConnectionError> {
-        let mut port = serialport::new(name, BAUD_RATE)
-            .timeout(IO_TIMEOUT)
-            .open()?;
+        let mut port = serialport::new(name, BAUD_RATE).timeout(IO_TIMEOUT).open()?;
         port.write_data_terminal_ready(true)?;
         port.clear(serialport::ClearBuffer::All)?;
         Ok(Self {
@@ -67,12 +61,7 @@ impl Serial {
         })
     }
 
-    pub(super) fn request(
-        &mut self,
-        command: Command,
-        payload: &[u8],
-        stopped: &AtomicBool,
-    ) -> Result<Vec<u8>, ConnectionError> {
+    pub(super) fn request(&mut self, command: Command, payload: &[u8], stopped: &AtomicBool) -> Result<Vec<u8>, ConnectionError> {
         let deadline = Instant::now() + REQUEST_TIMEOUT;
         self.transaction = self.transaction.wrapping_add(1);
         let transaction = self.transaction;
@@ -95,12 +84,7 @@ impl Serial {
                         self.frames.consume(FRAME_SIZE);
                         return Ok(payload);
                     }
-                    Err(
-                        error @ (ProtocolError::Header
-                        | ProtocolError::Crc
-                        | ProtocolError::PayloadSize
-                        | ProtocolError::Transaction),
-                    ) => {
+                    Err(error @ (ProtocolError::Header | ProtocolError::Crc | ProtocolError::PayloadSize | ProtocolError::Transaction)) => {
                         let bytes = if matches!(error, ProtocolError::Header | ProtocolError::Crc) {
                             1
                         } else {
@@ -121,11 +105,7 @@ impl Serial {
             match self.port.read(&mut read) {
                 Ok(0) => return Err(ConnectionError::Disconnected),
                 Ok(count) => self.frames.push(&read[..count]),
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        ErrorKind::Interrupted | ErrorKind::WouldBlock | ErrorKind::TimedOut
-                    ) => {}
+                Err(error) if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
                 Err(error) => return Err(error.into()),
             }
         }
@@ -143,11 +123,7 @@ impl FrameBuffer {
     }
 
     fn next(&mut self) -> Option<&[u8]> {
-        match self
-            .bytes
-            .windows(MAGIC.len())
-            .position(|pair| pair == MAGIC)
-        {
+        match self.bytes.windows(MAGIC.len()).position(|pair| pair == MAGIC) {
             Some(start) => self.consume(start),
             None => {
                 let keep = usize::from(self.bytes.last() == Some(&MAGIC[0]));
