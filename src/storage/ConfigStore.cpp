@@ -79,12 +79,14 @@ void __not_in_flash_func(programSlot)(void* parameter) {
 }
 
 ConfigStore::LoadResult ConfigStore::load() {
+  using enum ConfigStore::Source;
+
   const SlotRecord first = readSlot(0);
   const SlotRecord second = readSlot(1);
   if (!first.valid && !second.valid) {
     generation_ = 0;
     activeSlot_ = -1;
-    source_ = Source::DEFAULTS;
+    source_ = DEFAULTS;
     return {};
   }
 
@@ -92,8 +94,8 @@ ConfigStore::LoadResult ConfigStore::load() {
   const SlotRecord& selected = useSecond ? second : first;
   activeSlot_ = useSecond ? 1 : 0;
   generation_ = selected.generation;
-  source_ = Source::FLASH;
-  return { .config = selected.config, .generation = selected.generation, .source = Source::FLASH };
+  source_ = FLASH;
+  return { .config = selected.config, .generation = selected.generation, .source = FLASH };
 }
 
 bool ConfigStore::save(const DeviceConfig& config) {

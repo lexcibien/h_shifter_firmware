@@ -1,21 +1,17 @@
 #include "UsbConfiguration.h"
 #include <tusb.h>
 
-namespace {
-
 // Pico stdio owns CDC instance zero in log builds. TinyUSB invokes the callback
 // while polling the USB task, before this loop services the protocol.
 constexpr uint8_t CONFIG_CDC_INSTANCE = H_SHIFTER_LOG;
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-bool serialResetPending = false;
+static inline bool serialResetPending = false;
 
-} // namespace
-
-extern "C" void tud_cdc_line_state_cb(uint8_t instance, bool dtr, bool /*rts*/) {
-  if (instance == CONFIG_CDC_INSTANCE && !dtr) {
+extern "C" void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool /*rts*/) {
+  if (itf == CONFIG_CDC_INSTANCE && !dtr) {
     serialResetPending = true;
-    tud_cdc_n_read_flush(instance);
-    tud_cdc_n_write_clear(instance);
+    tud_cdc_n_read_flush(itf);
+    tud_cdc_n_write_clear(itf);
   }
 }
 

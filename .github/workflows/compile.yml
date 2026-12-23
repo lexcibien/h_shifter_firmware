@@ -40,6 +40,8 @@ jobs:
           submodules: recursive
 
       - uses: ./.github/actions/setup-pico
+        with:
+          python-packages: "pyserial==3.5 cryptography==44.0.0"
 
       - name: Configure CMake
         run: cmake --preset ${{ matrix.preset }} -DH_SHIFTER_LOG=${{ matrix.log }}

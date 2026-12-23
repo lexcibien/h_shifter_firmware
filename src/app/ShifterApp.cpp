@@ -1,4 +1,5 @@
 #include "ShifterApp.h"
+#include "ConfigProtocol.h"
 #include "diagnostics/Log.h"
 #include "shifter/ShifterInput.h"
 #include "shifter/ShifterLogic.h"
@@ -206,19 +207,19 @@ void ShifterApp::applyConfig(const DeviceConfig& config) {
 ConfigProtocol::Status ShifterApp::handleConfigCommand(ConfigProtocol::Command command, std::span<const uint8_t> request, std::span<uint8_t> response,
                                                        uint8_t& responseSize) {
   using Command = ConfigProtocol::Command;
-  using Status = ConfigProtocol::Status;
+  using enum ConfigProtocol::Status;
   responseSize = 0;
 
   const bool mutableCommand =
       command == Command::SAVE_CONFIG || command == Command::RESTORE_DEFAULTS || command == Command::REDETECT_HANDLE || command == Command::REBOOT;
   if (mutableCommand && !configurationUnlocked) {
-    return Status::LOCKED;
+    return LOCKED;
   }
 
   switch (command) {
     case Command::GET_INFO: {
       if (!request.empty()) {
-        return Status::BAD_FRAME;
+        return BAD_FRAME;
       }
       constexpr uint16_t commonCapabilities = static_cast<uint16_t>(static_cast<uint16_t>(CAP_REVERSE | CAP_HANDLE) | CAP_COLORS) | CAP_DEBOUNCE;
 #if SHIFTER_PROJECT_VERSION == SHIFTER_PROJECT_V1
@@ -229,55 +230,55 @@ ConfigProtocol::Status ShifterApp::handleConfigCommand(ConfigProtocol::Command c
       response[0] = DeviceConfig::SCHEMA_VERSION;
       response[1] = SHIFTER_PROJECT_VERSION;
       response[2] = DeviceConfig::MAX_FORWARD_GEARS;
-      writeU16(response, 3, static_cast<uint16_t>(capabilities));
+      writeU16(response, 3, capabilities);
       response[5] = 1;
       response[6] = 0;
       response[7] = 0;
       responseSize = 8;
-      return Status::OK;
+      return OK;
     }
     case Command::GET_CONFIG: {
       if (!request.empty()) {
-        return Status::BAD_FRAME;
+        return BAD_FRAME;
       }
       const auto encoded = deviceConfig.encode();
       std::ranges::copy(encoded, response.begin());
       writeU32(response, encoded.size(), configStore.generation());
       response[encoded.size() + 4] = static_cast<uint8_t>(configStore.source());
       responseSize = encoded.size() + 5;
-      return Status::OK;
+      return OK;
     }
     case Command::SAVE_CONFIG: {
       DeviceConfig requested;
       if (!DeviceConfig::decode(request, requested)) {
-        return Status::INVALID_CONFIG;
+        return INVALID_CONFIG;
       }
       if (!configStore.save(requested)) {
-        return Status::FLASH_ERROR;
+        return FLASH_ERROR;
       }
       applyConfig(requested);
       writeU32(response, 0, configStore.generation());
       responseSize = 4;
       Log::event("config: saved");
-      return Status::OK;
+      return OK;
     }
     case Command::RESTORE_DEFAULTS: {
       if (!request.empty()) {
-        return Status::BAD_FRAME;
+        return BAD_FRAME;
       }
       const DeviceConfig defaults = DeviceConfig::defaults();
       if (!configStore.save(defaults)) {
-        return Status::FLASH_ERROR;
+        return FLASH_ERROR;
       }
       applyConfig(defaults);
       writeU32(response, 0, configStore.generation());
       responseSize = 4;
       Log::event("config: factory-defaults-restored");
-      return Status::OK;
+      return OK;
     }
     case Command::GET_STATUS: {
       if (!request.empty()) {
-        return Status::BAD_FRAME;
+        return BAD_FRAME;
       }
       uint8_t flags = 0;
       flags |= static_cast<uint8_t>(configurationUnlocked << 0U);
@@ -288,11 +289,11 @@ ConfigProtocol::Status ShifterApp::handleConfigCommand(ConfigProtocol::Command c
       writeU16(response, 3, rawInputMask(currentInputs));
       writeU16(response, 5, buttonMask(currentButtonState));
       responseSize = 7;
-      return Status::OK;
+      return OK;
     }
     case Command::REDETECT_HANDLE: {
       if (!request.empty()) {
-        return Status::BAD_FRAME;
+        return BAD_FRAME;
       }
       const bool connected = ShifterInput::redetectHandle();
       shifterConfig = ShifterInput::configuration();
@@ -300,14 +301,14 @@ ConfigProtocol::Status ShifterApp::handleConfigCommand(ConfigProtocol::Command c
       writeU16(response, 1, static_cast<uint16_t>(ShifterInput::readAnalogInput().adc));
       responseSize = 3;
       Log::event(connected ? "handle: connected" : "handle: not-connected");
-      return Status::OK;
+      return OK;
     }
     case Command::REBOOT:
       if (!request.empty()) {
-        return Status::BAD_FRAME;
+        return BAD_FRAME;
       }
       rebootAt = to_ms_since_boot(get_absolute_time()) + 250;
-      return Status::OK;
-    default: return Status::UNSUPPORTED;
+      return OK;
+    default: return UNSUPPORTED;
   }
 }

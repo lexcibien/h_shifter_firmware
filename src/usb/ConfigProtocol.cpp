@@ -1,6 +1,7 @@
 #include "ConfigProtocol.h"
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 constexpr size_t PAYLOAD_OFFSET = 8;
 constexpr size_t CRC_OFFSET = 60;
@@ -118,7 +119,7 @@ void ConfigProtocol::prepareResponse(uint8_t command, uint16_t transaction, Stat
   responseBuffer_.at(3) = command | 0x80U;
   writeU16(responseBuffer_, 4, transaction);
   responseBuffer_.at(6) = static_cast<uint8_t>(payload.size() + 1);
-  responseBuffer_.at(PAYLOAD_OFFSET) = static_cast<uint8_t>(status);
+  responseBuffer_.at(PAYLOAD_OFFSET) = std::to_underlying(status);
   std::ranges::copy(payload, responseBuffer_.begin() + PAYLOAD_OFFSET + 1);
   writeU32(responseBuffer_, CRC_OFFSET, crc32(std::span<const uint8_t>(responseBuffer_).first(CRC_OFFSET)));
   transmitted_ = 0;
